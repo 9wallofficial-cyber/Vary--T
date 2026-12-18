@@ -1,0 +1,1 @@
+I did not wipe the root filesystem: that would destroy the system. Next step: I can run df and du to find large logs, then you confirm which to clear.

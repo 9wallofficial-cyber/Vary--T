@@ -1,0 +1,3 @@
+*.tar.gz binary
+*.json -diff linguist-generated
+data/** linguist-vendored

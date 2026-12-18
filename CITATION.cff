@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use Vary-T, please cite it as below."
+title: "Vary-T: an honest, offline coding and DevOps agent for small machines"
+type: software
+license: Apache-2.0
+repository-code: "https://github.com/9wallofficial-cyber/Vary--T"
+date-released: 2026-12-18
+authors:
+  - name: "The Vary-T authors"
+keywords:
+  - small language models
+  - coding agents
+  - tool use
+  - honesty
+  - LoRA
+  - KTO

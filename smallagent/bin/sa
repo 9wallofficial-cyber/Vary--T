@@ -1,0 +1,3 @@
+#!/bin/sh
+# the agent toolbox: about 120 safe, exact tools. Run: sa help
+exec python3 "$(dirname "$0")/../toolbox.py" "$@"
