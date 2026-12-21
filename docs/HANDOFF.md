@@ -228,7 +228,8 @@ Settings that matter, learned the hard way:
 | Tool polish | 124-tool toolbox, retrieval, memory, judge for multi-try | (measured inside session 2) |
 | Session 2 (RTX 3090, 10 h) | Teacher solved 477 of 1,140 never-solved tasks; own model 6,160 tasks; 4,907 training rows; training slow on old PyTorch → automatic warm start from final1 | final2: 69.5 %; **with helpers 71.8 %** |
 | Analysis | 115 of 203 failures were false "done"; long incidents limited by steps | → prove-it gate, stretching budget |
-| Handoff | Prove-it gate, self-verification training, all-in-one script, this repository | in progress, see section 9 |
+| Handoff | Prove-it gate, self-verification training, all-in-one script, this repository | see section 9 |
+| Session 3 (RTX 3090, 1.4 h) | All-in-one run: gate measured, training skipped (collection window, kernel and ordering bugs, fixed) | final2 + gate: 70.9 % (no detectable change) |
 
 Full numbers and error bars: [RESULTS.md](RESULTS.md).
 
@@ -255,20 +256,31 @@ To rebuild any adapter's GGUF: `ops/merge_adapter.py` (CPU) → `llama.cpp/conve
 
 ---
 
-## 9. The run in progress at handoff
+## 9. The first all-in-one run (2026-12-21) and what it left open
 
-`ops/all_in_one.py` was prepared to run on an RTX 5060 Ti 16 GB (`HOURS=4.5`). It:
+`ops/all_in_one.py` ran once, on an RTX 3090 (`HOURS=3.5`, finished in 1.4 h, about 13,000 VND of rent). Files:
+`data/results/aio_run_2026-12-21/` (summary and full log) and `data/results/sealed_2026-12-18/final2_prove.json`.
 
-1. measures that training works on the box (smoke test), else skips training;
-2. collects with final2 + prove-it gate on the weak scenarios (excluding the 5 % development tasks);
-3. turns every refused false "done" into a self-verification lesson (`make_sft.rewrite_gate`);
-4. trains warm from final2 (1 epoch, lr 5e-5, 800+ replayed rows, then guarded KTO);
-5. runs the sealed test for **final3 + gate** and **final2 + gate**;
-6. packages the better one as `smallagent-4b-Q4_K_M.gguf` (release rule: final3 only if it is not worse).
+**What it measured:** final2 + prove-it gate = **70.9 %** on the 721 sealed tasks, against 71.8 % without the gate.
+No detectable difference (see [RESULTS.md](RESULTS.md#the-prove-it-gate-measured-2026-12-21)).
 
-If it was run, its `summary.txt` and `eval_results.zip` hold the answer. Add the new rows to [RESULTS.md](RESULTS.md),
-copy the result JSON files into `data/results/`, and publish the GGUF and adapter as Release files.
-If it was not run, run it: [OPERATIONS.md](OPERATIONS.md), section 4.
+**What it did not do: train.** It collected only 13 runs (8 verified) and correctly refused to train on so little.
+Three causes, all found in the log and fixed in `ops/all_in_one.py` afterwards (not yet re-run):
+
+1. *The collection window was 1 minute.* The script reserves time for training and for the sealed test, computed for a
+   4.5-hour session. It was started with `HOURS=3.5`. Now the reserve is computed from the real number of tasks, and
+   the script stops early with a clear message ("start again with HOURS=x") if the window would be under 25 minutes.
+2. *Slow training kernel.* PyTorch came with CUDA 13 while the compiler was CUDA 12.8, so `causal-conv1d` was not
+   built and the smoke test ran at 99.7 s/step instead of 6.5. Now a CUDA mismatch triggers the matching PyTorch 2.7.1.
+3. *New tasks were never collected.* The collection order only listed tasks with earlier results. Tasks nobody has
+   attempted (all the new Gemini tasks) now go first.
+
+**Fresh tests exist (private).** The 721 sealed tasks are public, so they cannot prove anything about a future model.
+Two new sealed sets (sx5, sx6: 220 tasks each, 20 per scenario) and 600 training tasks aimed at the weak skills
+(hg29 recovery, hg30 partial work, hg31 happy path) were written by Gemini (tasks, checkers and reference solutions
+only; see `prompts/gemini/OVERNIGHT5.md`). The sealed sets are **not in this repository** and must never be committed.
+Build a pack that uses them with
+`python3 ops/build_pack.py --sealed-dir <folder with sx5+sx6 tasks> --pool-add <hg29..hg31 folders> --no-results`.
 
 ---
 
@@ -276,7 +288,7 @@ If it was not run, run it: [OPERATIONS.md](OPERATIONS.md), section 4.
 
 In order of value per hour of work and per unit of GPU money. Expectations are guesses until measured.
 
-1. **Measure the prove-it gate** (if section 9 has not). One sealed run, about an hour on a 16 GB card.
+1. **Run the all-in-one script again** with the fixes and the new tasks (section 9), on the private sealed sets. `HOURS=4.5` on a 3090; about 20,000-25,000 VND. Training only helps if it has a few hundred new verified runs; check the `collect DONE` line before trusting the rest. Also worth one cheap run: the same final2_full twice (A/A) to put a number on run-to-run noise.
 2. **Teacher corrections on the student's own failures.** Instead of the teacher solving tasks from scratch, let it
    take over a failed run of our model at the first wrong step and finish it; keep only verified results. Published
    work (SCoRe, DAgger-style agent training) shows this beats plain imitation for small students, and it targets

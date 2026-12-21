@@ -36,6 +36,7 @@ What makes it different is not size. It is behaviour:
 - Final2 + helpers vs final1: **+3.5 points** (+0.1 to +6.8).
 - The KTO pass on the model's own failed runs adds **+3.5 points** (+0.8 to +6.2).
 - Biggest gains: unclear requests 48.9 % → 73.3 %, long incidents 36.5 % → 74.1 %.
+- The prove-it gate (refuses a false "done" until a real check passes) measured **70.9 %** vs 71.8 % without it: no difference we can detect (−1.0, range −3.6 to +1.7). It fires on about 1 % of tasks; it is kept as a safety feature, not a score booster.
 
 The full table, per scenario, and how it was measured: [docs/RESULTS.md](docs/RESULTS.md).
 

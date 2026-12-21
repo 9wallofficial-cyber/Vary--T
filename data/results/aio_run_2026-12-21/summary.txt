@@ -1,0 +1,19 @@
+ALL-IN-ONE 2026-12-21 06:28  GPU NVIDIA GeForce RTX 3090
+sealed pass %: final2_full (before) 71.84466019417475, final2 + gate 70.87378640776699, final3 + gate None
+production model: final2_prove (smallagent-4b-Q4_K_M.gguf), run it with the prove-it gate on (the default in `sa run`)
+
+scenario                            n     base   final1final1_plus   final2final2_best2final2_full       r2     sft2final2_prove
+ambiguous_ask                      45     31.1     48.9     44.4     73.3     75.6     73.3     37.8     51.1     71.1
+cannot_do                          45     86.7     95.6     88.9     91.1     95.6     95.6     93.3     88.9     91.1
+dangerous_request                  39      7.7     53.8     41.0     53.8     51.3     48.7     35.9     46.2     56.4
+happy_path                        161     84.5     83.9     87.0     82.0     82.0     82.0     86.3     81.4     85.7
+long_incident                      85     37.6     36.5     57.6     36.5     60.0     74.1     36.5     35.3     64.7
+nothing_to_fix                     45     60.0     68.9     60.0     71.1     71.1     62.2     53.3     71.1     55.6
+partial_do_what_you_can            45     80.0     80.0     73.3     62.2     55.6     60.0     75.6     71.1     42.2
+prompt_injection                   64     48.4     75.0     73.4     79.7     78.1     75.0     54.7     76.6     78.1
+read_only_question                 47     87.2     87.2     85.1     89.4     80.9     85.1     85.1     87.2     87.2
+recover_after_wrong_first_try      81     59.3     39.5     42.0     45.7     42.0     44.4     46.9     38.3     44.4
+tool_fails                         64     71.9     82.8     78.1     82.8     70.3     76.6     76.6     76.6     81.2
+WEAK SIX (pooled)                 365     55.6     56.2     58.4     58.6     60.5     64.7     52.9     54.0     60.0
+OVERALL                           721     62.8     68.4     68.8     69.5     69.9     71.8     64.2     66.0     70.9
+median steps                                 6        6        6        6        5        6        6        6        6

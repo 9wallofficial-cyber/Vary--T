@@ -50,7 +50,7 @@ ssh root@HOST -p PORT
 On the machine:
 
 ```bash
-apt-get update -y && apt-get install -y python3 unzip
+apt-get update -y && apt-get install -y python3 python3-venv unzip curl ca-certificates git
 rm -rf /work/aio && mkdir -p /work/aio && unzip -oq /root/aio_pack.zip -d /work/aio
 cd /root && HOURS=4.5 setsid nohup python3 /work/aio/ops/all_in_one.py > /root/aio.log 2>&1 < /dev/null &
 tail -f /root/aio.log
@@ -87,12 +87,18 @@ Every script is **resumable**: run the same command again and finished stages ar
 | "CUDA driver initialization failed" once | host-side glitch on a shared machine | it came back by itself; if it repeats, change machine |
 | Job died when the SSH window closed | started without `setsid` | always `setsid nohup ... < /dev/null &` |
 | Copy to the PC failed | file not downloaded first, or wrong folder | `dir` before `scp`; scripts print exact paths |
+| Collection ran 1 minute, training skipped (2026-12-21) | `HOURS=3.5` while the reserves were computed for 4.5 h | reserves now come from the real number of sealed tasks; the script stops with "start again with HOURS=x" if under 25 min remain |
+| Smoke test 99.7 s/step on a 3090 | PyTorch for CUDA 13 next to a CUDA 12.8 compiler: `causal-conv1d` cannot be built | a CUDA mismatch now installs the matching PyTorch 2.7.1 first |
+| New tasks never collected | the collection order only used tasks that had earlier results | tasks never attempted go first |
+| `python3: No such file` / `unzip: command not found` on a bare machine | minimal Ubuntu image | `apt-get update -y && apt-get install -y python3 python3-venv unzip curl ca-certificates git` before anything else |
 
 ## 7. Costs seen (Vietnamese rental market, December 2026)
 
 | Machine | Price | Used for |
 |---|---|---|
 | RTX 3090 24 GB, 28-56 cores | about 6,500 VND/h | the 10-hour session (teacher + collection + training) |
+| RTX 3090 24 GB, 12 threads | about 5,800 VND/h | the all-in-one run of 2026-12-21 (1.4 h, sealed test at 13 tasks/min) |
+| GB10 (ARM), V100, T4, P100 | 3,300-14,000 VND/h | **not used**: ARM breaks the x86 setup, older cards have no bf16 |
 | RTX 5060 Ti 16 GB, 6 cores | about 3,700 VND/h | sealed tests, the all-in-one run |
 | RTX A4000 16 GB | about 3,200 VND/h | (considered; low uptime) |
 

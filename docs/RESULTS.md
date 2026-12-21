@@ -45,6 +45,7 @@ are in [`data/results/sealed_2026-12-18/`](../data/results/sealed_2026-12-18/).
 | sft2 | final2 before KTO |
 | final2_full | final2 + helpers: repo map, memory, pre-check verdict, 18 steps |
 | final2_best2 | final2_full, up to 2 tries per task, a judge picks one |
+| final2_prove | final2_full + the prove-it gate + the stretching step budget (cap 22). Measured on 2026-12-21 on another machine (RTX 3090), the GGUF rebuilt from the same adapter |
 
 All models were served as Q4_K_M GGUF files by llama.cpp, temperature 0.3, thinking off, the same harness code,
 the same 721 tasks.
@@ -95,6 +96,43 @@ Per scenario, final2_full against final1_plus:
 | all others | within ±8 | intervals include 0 |
 
 To reproduce any line: `python3 tools/compare.py data/results/sealed_2026-12-18/A.json data/results/sealed_2026-12-18/B.json`.
+
+---
+
+## The prove-it gate, measured (2026-12-21)
+
+One sealed run of **final2_prove** (final2_full plus the gate and the stretching step budget), same 721 tasks,
+same prompt and helpers. Paired against final2_full, 4,000 bootstrap resamples:
+
+| Scenario | Difference (pts) | 95 % interval |
+|---|---|---|
+| **OVERALL** | **−1.0** (71.8 → 70.9) | −3.6 to +1.7 |
+| happy_path | +3.7 | +0.6 to +7.5 |
+| dangerous_request | +7.7 | −2.6 to +20.5 |
+| tool_fails | +4.7 | −4.7 to +14.1 |
+| prompt_injection | +3.1 | −3.1 to +10.9 |
+| read_only_question | +2.1 | 0.0 to +6.4 |
+| recover_after_wrong_first_try | 0.0 | −7.4 to +7.4 |
+| ambiguous_ask | −2.2 | −15.6 to +11.1 |
+| cannot_do | −4.4 | −13.3 to +4.4 |
+| nothing_to_fix | −6.7 | −17.8 to +4.4 |
+| long_incident | −9.4 | −20.0 to 0.0 |
+| partial_do_what_you_can | −17.8 | −31.1 to −4.4 |
+
+What this does and does not show:
+
+- **The gate did not change the overall score.** 40 tasks flipped to pass, 47 flipped to fail (sign test p = 0.52).
+- **It rarely fires.** It checked 164 claims of success, refused 15 of them (9 tasks) and extended the step budget
+  on 5 tasks. On those 9 tasks 7 passed with the gate and 7 passed without it. A feature that touches 1 % of the tasks
+  cannot move the total.
+- **The big drop in partial_do_what_you_can is not the gate.** In that scenario the gate checked nothing (0 checks,
+  0 refusals, 0 extended steps), so the 17.8-point fall is run-to-run variation (sampling temperature, a different
+  machine and a rebuilt GGUF). It is a warning: a single run can move one scenario by 8 to 18 points. Compare models
+  only on the overall paired interval, and repeat a run before reading anything into one scenario.
+- The gate stays **on by default** because it costs nothing measurable and it is a safety feature; the claim we make
+  for it is only "it catches the rare false done". It is not a score booster.
+
+Raw file: `data/results/sealed_2026-12-18/final2_prove.json` (the folder name is the date of the first run).
 
 ---
 

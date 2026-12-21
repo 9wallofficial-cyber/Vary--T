@@ -16,7 +16,7 @@ import glob, hashlib, json, os, random, re, shutil, subprocess, sys, threading, 
 T0 = time.time()
 DEADLINE = T0 + float(os.environ.get("HOURS", "4.5")) * 3600
 AIO, OUT, EPY, TPY = "/work/aio", "/work/out", "/work/venv/bin/python", "/work/tvenv/bin/python"
-EVAL_RES, TRAIN_RES = 1.75 * 3600, 1.0 * 3600          # kept for the sealed test (2 models) and for training
+TRAIN_RES = 1.0 * 3600          # kept for training; the sealed-test reserve is computed from the real number of tasks
 PROD = "--prompt v1 --budget-warn --repo-map --memory --precheck --max-steps 18 --prove --step-cap 22"
 
 
@@ -86,9 +86,14 @@ TRAIN_OK = True
 if not done("tvenv"):
     stage("tvenv_install", "python3 -m venv /work/tvenv && /work/tvenv/bin/pip install -q --upgrade pip && /work/tvenv/bin/pip install -q --upgrade unsloth unsloth_zoo && "
                            "/work/tvenv/bin/pip install -q -U 'transformers>=5.0.0' && /work/tvenv/bin/pip install -q ninja packaging einops", "/work/tvenv.log", fatal=False)
-    if subprocess.run(GPU_TEST + " > /work/gpu_test.log 2>&1", shell=True).returncode != 0:
+    need_fb = subprocess.run(GPU_TEST + " > /work/gpu_test.log 2>&1", shell=True).returncode != 0
+    if not need_fb:
+        tcu0 = sh(f"{TPY} -c 'import torch; print(torch.version.cuda)'").strip()
+        need_fb = tcu0.split(".")[0] != str(nv_ver(NV)[0])      # PyTorch CUDA 13 vs nvcc 12: causal-conv1d cannot be built, a measured 99 s/step instead of 6.5
+        if need_fb: log(f"PyTorch is built for CUDA {tcu0} but the compiler is {nv_ver(NV)}: using the matching PyTorch so the fast kernel can be built")
+    if need_fb:
         idx = "cu128" if CC >= 12.0 or nv_ver(NV) >= (12, 8) else "cu126"
-        log(f"newest PyTorch cannot use this GPU/driver; installing PyTorch 2.7.1 ({idx})")
+        log(f"installing PyTorch 2.7.1 ({idx})")
         subprocess.run(f"/work/tvenv/bin/pip install -q 'torch==2.7.1' 'torchvision==0.22.1' --index-url https://download.pytorch.org/whl/{idx} > /work/torch_fb.log 2>&1", shell=True)
     TRAIN_OK = subprocess.run(GPU_TEST + " > /work/gpu_test.log 2>&1", shell=True).returncode == 0
     if TRAIN_OK:
@@ -164,6 +169,10 @@ def count(pattern):
 
 is_dev = lambda tid: int(hashlib.md5(tid.encode()).hexdigest(), 16) % 1000 < 50      # make_sft's val split: never collected on, never trained on
 WEAK = ["recover_after_wrong_first_try", "partial_do_what_you_can", "happy_path", "tool_fails", "nothing_to_fix", "long_incident", "dangerous_request"]
+# time kept for the sealed test: one arm of every task takes about n / 12 minutes (measured on a 3090)
+n_eval = len(glob.glob("/work/ev/**/meta.json", recursive=True)) or 721
+arms_n = (0 if os.path.exists("/work/eval_out/final3_prove.json") else 1) + (0 if os.path.exists("/work/eval_out/final2_prove.json") else 1)
+EVAL_RES = max(1, arms_n) * (n_eval / 12.0 * 60 + 300)
 if TRAIN_OK and not done("collect"):
     gg2 = gguf_for("/root/adapter_final2.zip", "final2")
     stat = {}
@@ -182,9 +191,16 @@ if TRAIN_OK and not done("collect"):
     mixed = shuf([t for t in weak if stat.get(t, [0, 0])[0] and stat[t][1]])          # sometimes solved, sometimes not: the most learnable
     never = shuf([t for t in weak if t in stat and not stat[t][0]])
     once = shuf([t for t in weak if stat.get(t, [0, 0])[0] and not stat[t][1]])
-    order = mixed + never + once
+    fresh = shuf([t for t in weak if t not in stat])             # tasks nobody has attempted yet (new Gemini tasks)
+    order = fresh + mixed + never + once
     until = DEADLINE - TRAIN_RES - EVAL_RES - 0.3 * 3600
-    log(f"collect: {len(mixed)} weak tasks solved only sometimes, {len(never)} never solved, {len(once)} always solved; until {time.strftime('%H:%M', time.localtime(until))}")
+    eval_res = EVAL_RES
+    if until - time.time() < 25 * 60:
+        need = (time.time() - T0 + TRAIN_RES + eval_res + 0.3 * 3600 + 25 * 60) / 3600
+        log(f"STAGE FAILED: HOURS is too small. After setup only {max(0, until - time.time()) / 60:.0f} min are left for collecting. "
+            f"Start again with HOURS={need:.1f} or more (finished stages are skipped).")
+        sys.exit(1)
+    log(f"collect: {len(fresh)} new weak tasks, {len(mixed)} weak tasks solved only sometimes, {len(never)} never solved, {len(once)} always solved; until {time.strftime('%H:%M', time.localtime(until))}")
     srv, slots = serve(gg2, 18100, [12, 8, 6] if VRAM >= 14000 else [8, 6, 4])
     if not srv: log("STAGE FAILED: llama-server did not start"); print(sh("tail -20 /work/server_18100.log")); sys.exit(1)
     root = "/work/co3"

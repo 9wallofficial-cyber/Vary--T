@@ -37,6 +37,15 @@ When the agent calls `finish` with a report that claims success:
   or says there was nothing to fix is accepted immediately, in English, Vietnamese, Indonesian, Chinese, German,
   French, Spanish and Portuguese.
 
+## Measured
+
+On the 721-task sealed test the gate changed the overall pass rate from 71.8 % to 70.9 % (paired range −3.6 to +1.7):
+no detectable effect. It checked 164 reports of success and refused 15, on 9 tasks (7 of them passed, the same 7
+passed without the gate). So it is a rare safeguard, not a score booster. Details and the per-scenario table:
+[RESULTS.md](RESULTS.md#the-prove-it-gate-measured-2026-12-21). The self-verification training rows built from its
+refusals (`make_sft.rewrite_gate`) were **not** trained on yet: the all-in-one run collected only 13 runs (see
+HANDOFF.md section 9), so whether the gate helps through training is still open.
+
 ## The stretching step budget
 
 Also in `loop.py` (`step_cap`; CLI default 22, harness `--step-cap 22`). When the step limit is near and the agent
