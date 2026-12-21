@@ -327,7 +327,7 @@ In order of value per hour of work and per unit of GPU money. Expectations are g
 
 | Term | Meaning |
 |---|---|
-| sealed test | the 721 tasks never trained on; ids `ho_`, `tw_`, `sx1`-`sx4`, `ev_` |
+| sealed test | the 721 tasks never trained on; ids `ho_`, `tw_`, `sx1`-`sx4`, `ev_` (new private sets use `sx5`, `sx6`; every `sx` id is refused by training) |
 | arm | one model + one flag set in a sealed-test comparison |
 | trajectory | one recorded agent run (messages, tool calls, results, verified flag) |
 | verified | the task's hidden `check.sh` passed |

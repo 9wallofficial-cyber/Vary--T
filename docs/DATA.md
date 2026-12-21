@@ -49,7 +49,7 @@ One JSON line per run: the system prompt, the task, every assistant message and 
 
 ## Rules that never bend
 
-1. **The sealed test is never trained on.** Ids starting `ho_`, `tw_`, `sx1`..`sx4`, `ev_` are refused by the training
+1. **The sealed test is never trained on.** Ids starting `ho_`, `tw_`, `sx` (so also the newer private sets `sx5`, `sx6`), `ev_` are refused by the training
    scripts; `ops/make_eval_pack.py` accepts nothing else. 5 % of training tasks (an md5 split, see `tools/make_sft.py`)
    are also held out as a development set.
 2. **Only checker-verified runs become training examples.** Runs whose final report is not backed by the run log, that
